@@ -3,7 +3,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from app.intelligence.context import ContextAnalysis
-from app.intelligence.jurisdiction import PolicyPack
 
 
 @dataclass
@@ -26,9 +25,10 @@ class FusionEngine:
     ]
 
     def __init__(self, fusion_path: Path, thresholds_path: Path) -> None:
+        self.thresholds_path = thresholds_path.resolve()
         with open(fusion_path) as f:
             self.config = json.load(f)
-        with open(thresholds_path) as f:
+        with self.thresholds_path.open() as f:
             self.thresholds = json.load(f)
 
     def aggregate_signals(
@@ -134,8 +134,5 @@ class FusionEngine:
         for k, v in updates.items():
             if v is not None:
                 self.thresholds[jurisdiction][k] = v
-        with open(
-            Path(self.config.get("_thresholds_path", "config/thresholds.json")),
-            "w",
-        ) as f:
+        with self.thresholds_path.open("w") as f:
             json.dump(self.thresholds, f, indent=2)
