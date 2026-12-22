@@ -30,11 +30,4 @@ def build_adapters(settings: Settings | None = None) -> list[BaseAdapter]:
     elif use_mock:
         adapters.append(MockHuggingFaceAdapter())
 
-    if not adapters:
-        adapters = [
-            MockPerspectiveAdapter(),
-            MockOpenAIAdapter(),
-            MockHuggingFaceAdapter(),
-        ]
-
     return adapters

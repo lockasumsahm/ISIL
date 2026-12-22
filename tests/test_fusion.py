@@ -1,17 +1,21 @@
 import json
-from pathlib import Path
 
 import pytest
 
 from app.core.fusion import FusionEngine
 from app.intelligence.context import ContextAnalysis
 
-ROOT = Path(__file__).resolve().parent.parent
-
-
 @pytest.fixture
-def fusion():
-    return FusionEngine(ROOT / "config/fusion_weights.json", ROOT / "config/thresholds.json")
+def fusion(tmp_path):
+    # Exercise the scoring algorithm without inventing a deployed policy.
+    weights_path = tmp_path / "weights.json"
+    weights_path.write_text(json.dumps({"default": {"toxicity": 1, "scam": 1, "threat": 1}}))
+    thresholds_path = tmp_path / "thresholds.json"
+    thresholds_path.write_text(json.dumps({
+        "GLOBAL": {"block": 85, "review": 70, "warn": 50},
+        "EU": {"block": 80, "review": 70, "warn": 50},
+    }))
+    return FusionEngine(weights_path, thresholds_path)
 
 
 def test_fusion_aggregation(fusion):
@@ -40,5 +44,11 @@ def test_decision_thresholds(fusion):
 def test_eu_stricter_block(fusion):
     decision_global, _ = fusion.decide(82, "GLOBAL")
     decision_eu, _ = fusion.decide(82, "EU")
-    assert decision_eu in ("block", "review")
-    assert decision_global in ("block", "review", "warn")
+    assert decision_eu == "block"
+    assert decision_global == "review"
+
+
+def test_update_thresholds_writes_to_loaded_file(fusion, tmp_path):
+    fusion.update_thresholds("GLOBAL", {"block": 90})
+    reloaded = FusionEngine(tmp_path / "weights.json", tmp_path / "thresholds.json")
+    assert reloaded.decide(85, "GLOBAL")[0] == "review"
